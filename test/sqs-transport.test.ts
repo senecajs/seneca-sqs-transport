@@ -10,6 +10,9 @@ process.env.AWS_REGION = process.env.AWS_REGION || 'elasticmq'
 process.env.AWS_ACCESS_KEY_ID = process.env.AWS_ACCESS_KEY_ID || 'test'
 process.env.AWS_SECRET_ACCESS_KEY = process.env.AWS_SECRET_ACCESS_KEY || 'test'
 
+import { describe, test, after } from 'node:test'
+import assert from 'node:assert/strict'
+
 import Seneca from 'seneca'
 import {
   SQSClient,
@@ -62,10 +65,10 @@ function close(seneca: any) {
 }
 
 describe('sqs-transport', () => {
-  afterAll(() => sqs.destroy())
+  after(() => sqs.destroy())
 
   test('happy', async () => {
-    expect(SqsTransportDoc).toBeDefined()
+    assert.notEqual(SqsTransportDoc, undefined)
     const seneca = makeSeneca()
     await ready(seneca)
     await close(seneca)
@@ -74,7 +77,7 @@ describe('sqs-transport', () => {
   test('loads without the gateway plugins', async () => {
     const seneca = makeSeneca({}, { gateways: false })
     await ready(seneca)
-    expect(seneca.find_plugin('SqsTransport')).toBeDefined()
+    assert.notEqual(seneca.find_plugin('SqsTransport'), undefined)
     await close(seneca)
   })
 
@@ -93,40 +96,42 @@ describe('sqs-transport', () => {
     seneca.use(SqsTransport)
     await ready(seneca)
 
-    expect(errs[0]?.code).toEqual('plugin_define_failed')
-    expect(errs[0]?.message).toMatch(/@seneca\/transport 9/)
+    assert.equal(errs[0]?.code, 'plugin_define_failed')
+    assert.match(errs[0]?.message, /@seneca\/transport 9/)
     await close(seneca)
   })
 
-  test.each(clientSetups)('client-send (%s)', async (_label, prefix, setup) => {
-    const queueName = prefix + 'a_1-suf'
-    const created = await sqs.send(
-      new CreateQueueCommand({ QueueName: queueName }),
-    )
-    const QueueUrl = created.QueueUrl as string
-
-    try {
-      const seneca = makeSeneca({ prefix, suffix: '-suf' }, setup)
-      seneca.client({ type: 'sqs', pin: 'a:1' })
-      await ready(seneca)
-
-      const out = await seneca.post('a:1,x:2')
-      expect(out.ok).toEqual(true)
-      expect(out.sent.MessageId).toBeDefined()
-
-      const recv = await sqs.send(
-        new ReceiveMessageCommand({ QueueUrl, WaitTimeSeconds: 1 }),
+  for (const [label, prefix, setup] of clientSetups) {
+    test(`client-send (${label})`, async () => {
+      const queueName = prefix + 'a_1-suf'
+      const created = await sqs.send(
+        new CreateQueueCommand({ QueueName: queueName }),
       )
-      expect(recv.Messages?.length).toEqual(1)
-      const body = JSON.parse(recv.Messages?.[0].Body as string)
-      expect(body.a).toEqual(1)
-      expect(body.x).toEqual(2)
+      const QueueUrl = created.QueueUrl as string
 
-      await close(seneca)
-    } finally {
-      await sqs.send(new DeleteQueueCommand({ QueueUrl }))
-    }
-  })
+      try {
+        const seneca = makeSeneca({ prefix, suffix: '-suf' }, setup)
+        seneca.client({ type: 'sqs', pin: 'a:1' })
+        await ready(seneca)
+
+        const out = await seneca.post('a:1,x:2')
+        assert.equal(out.ok, true)
+        assert.notEqual(out.sent.MessageId, undefined)
+
+        const recv = await sqs.send(
+          new ReceiveMessageCommand({ QueueUrl, WaitTimeSeconds: 1 }),
+        )
+        assert.equal(recv.Messages?.length, 1)
+        const body = JSON.parse(recv.Messages?.[0].Body as string)
+        assert.equal(body.a, 1)
+        assert.equal(body.x, 2)
+
+        await close(seneca)
+      } finally {
+        await sqs.send(new DeleteQueueCommand({ QueueUrl }))
+      }
+    })
+  }
 
   test('listen-lambda', async () => {
     const seneca = makeSeneca()
@@ -140,8 +145,8 @@ describe('sqs-transport', () => {
     const out = await handler({
       Records: [{ eventSource: 'aws:sqs', body: '{"a":1,"x":1}' }],
     })
-    expect(out.error).toEqual(false)
-    expect(out.out.x).toEqual(2)
+    assert.equal(out.error, false)
+    assert.equal(out.out.x, 2)
 
     await close(seneca)
   })

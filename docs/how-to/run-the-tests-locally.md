@@ -21,7 +21,9 @@ Goal: run `npm test` against a real SQS compatible service.
    npm test
    ```
 
-   `npm test` does not start Docker. The test reads
+   The tests run on the Node.js test runner (`node:test`). `npm test`
+   compiles them with `src/` into `dist-test/` (`tsc -p test`) and runs
+   them. It does not start Docker. The test reads
    `SENECA_TEST_SQS_ENDPOINT` (default `http://127.0.0.1:19324`) and sets
    `AWS_ENDPOINT_URL_SQS` from it. `AWS_REGION`, `AWS_ACCESS_KEY_ID` and
    `AWS_SECRET_ACCESS_KEY` default to dummy values.

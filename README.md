@@ -86,8 +86,13 @@ Full index: [docs/README.md](docs/README.md).
 ## Contributing
 
 The [Senecajs org](https://github.com/senecajs/) encourages open
-participation. To run the tests (Node 24 or later), start ElasticMQ with
-Docker first:
+participation.
+
+### Running tests
+
+The tests run on the Node.js test runner (`node:test`) with
+`node:assert/strict`, on Node.js 24 or later (`.nvmrc` selects 24),
+against ElasticMQ. Start it with Docker first:
 
 ```sh
 npm install
@@ -95,6 +100,11 @@ npm run services:up
 npm test
 npm run services:down
 ```
+
+The tests are TypeScript. `npm test` compiles them with `src/` into
+`dist-test/` with `tsc -p test`, runs them and prints a coverage report
+of `src/`. Run the tests whose names match a pattern with
+`TEST_PATTERN='client-send' npm run test-some`.
 
 See [Run the tests locally](docs/how-to/run-the-tests-locally.md). CI
 workflow changes are kept as patches in `.patches/` (apply with
